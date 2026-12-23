@@ -34,6 +34,7 @@ use look
 use local notes
 
 const int TABS_H = 52          // the tabs' card
+const str STOP_RED = "#d20f39"  // Stop's button: a strong red, white words on it
 const double STEADY = 0.35     // how far the needle goes to the note each time (the rest: where it was)
 const long HOLD_MS = 1500      // the last note kept on the needle once it's gone quiet
 
@@ -52,6 +53,7 @@ object tuner : gui.window {
 	str Page = "tuner"           // or "metronome"
 	str Choosing                 // a list open over the page: "tuning", "sound" or ""
 	double ListScroll
+	double S = 1.0                // how much bigger everything is drawn (the room it has)
 	bool Tells                   // $CABTUNE_TELL: what it hears and does, printed (for its tests)
 
 	// ---- the tuner
@@ -333,6 +335,9 @@ object tuner : gui.window {
 		double W = (double)C.width
 		double H = (double)C.height
 		double G = look.gap
+		// (bigger, as the room allows: a phone's, and a window's)
+		double Fit = W / 340.0 < H / 620.0 ? W / 340.0 : H / 620.0
+		S = Fit < 1.0 ? 1.0 : (Fit > 1.4 ? 1.4 : Fit)
 		draw_tabs W
 		double Y = (double)TABS_H + G
 		look.card_at C, 0.0, Y, W, H - Y
@@ -357,7 +362,7 @@ object tuner : gui.window {
 		bool On = Page == Which
 		C.set_color On ? ACCENT.copy : CARD.copy
 		C.fill_round_rectangle X + 2.0, 8.0, W - 4.0, 36.0, look.control_radius
-		C.set_font "Sans Bold 14"
+		C.set_font font("Sans Bold", 14)
 		C.set_color On ? ON_ACCENT.copy : SUBTEXT.copy
 		look.write_centered C, X + W / 2.0, 17.0, Words
 		zone_add X, 4.0, W, 44.0, "page", Which == "tuner" ? 0 : 1
@@ -365,13 +370,14 @@ object tuner : gui.window {
 
 	// a chip: words in a rounded box, a zone; its width
 	double chip double X, double Y, const str &Words, const str &What, int N, bool On {
-		C.set_font "Sans 13"
-		double Wd = C.text_width(Words) + 28.0
+		C.set_font font("Sans", 13)
+		double Wd = C.text_width(Words) + 28.0 * S
+		double Ch = 34.0 * S
 		C.set_color On ? ACCENT.copy : FIELD.copy
-		C.fill_round_rectangle X, Y, Wd, 34.0, look.control_radius
+		C.fill_round_rectangle X, Y, Wd, Ch, look.control_radius
 		C.set_color On ? ON_ACCENT.copy : TEXT.copy
-		C.write X + 14.0, Y + 9.0, Words
-		zone_add X, Y, Wd, 34.0, What, N
+		C.write X + 14.0 * S, Y + (Ch - 16.0 * S) / 2.0, Words
+		zone_add X, Y, Wd, Ch, What, N
 		return Wd
 	}
 
@@ -390,20 +396,26 @@ object tuner : gui.window {
 		// at the top: the tuning, and A's pitch
 		double Top = Y + 16.0
 		double Cw = chip X + 16.0, Top, T[Tuning].Name + "  ▾", "choose tuning", 0, false
-		C.set_font "Sans 13"
+		C.set_font font("Sans", 13)
 		str ASaid = "A4 = " + ((int)A).text + " Hz"
-		double Aw = C.text_width(ASaid) + 28.0
-		double Ax = X + W - 16.0 - Aw - 2.0 * 40.0
-		if Ax > X + 16.0 + Cw + 8.0 {
-			round_button Ax + 17.0, Top + 17.0, 17.0, "−", "a down", false
-			chip Ax + 40.0, Top, ASaid, "", 0, false
-			round_button Ax + 40.0 + Aw + 23.0, Top + 17.0, 17.0, "+", "a up", false
+		double Aw = C.text_width(ASaid) + 28.0 * S
+		double Rb = 17.0 * S
+		double Ax = X + W - 16.0 - Aw - 2.0 * (Rb * 2.0 + 6.0)
+		// (beside the tuning if there's room; else under it)
+		double Ay = Top
+		if Ax <= X + 16.0 + Cw + 8.0 {
+			Ax = X + 16.0
+			Ay = Top + 34.0 * S + 10.0
+			Top = Ay
 		}
+		round_button Ax + Rb, Ay + Rb, Rb, "−", "a down", false
+		chip Ax + Rb * 2.0 + 6.0, Ay, ASaid, "", 0, false
+		round_button Ax + Rb * 2.0 + 12.0 + Aw + Rb, Ay + Rb, Rb, "+", "a up", false
 		// the needle's dial: an arc, its marks every five cents, the middle
 		// (in tune) green
 		double Cx = X + W / 2.0
 		double R = W * 0.4 < H * 0.3 ? W * 0.4 : H * 0.3
-		double Cy = Top + 70.0 + R
+		double Cy = Top + 50.0 + 20.0 * S + R
 		bool Good = in_tune
 		C.set_line_width 6.0
 		C.set_color TRACK
@@ -418,7 +430,7 @@ object tuner : gui.window {
 			C.set_color Cents == 0 ? GOOD.copy : SUBTEXT.copy
 			C.line Cx + sin(Ang) * (R - 12.0), Cy - cos(Ang) * (R - 12.0), Cx + sin(Ang) * (R - 12.0 - Long), Cy - cos(Ang) * (R - 12.0 - Long)
 		}
-		C.set_font "Sans 20"
+		C.set_font font("Sans", 20)
 		C.set_color SUBTEXT
 		look.write_centered C, Cx - R * 0.98, Cy + 8.0, "♭"
 		look.write_centered C, Cx + R * 0.98, Cy + 8.0, "♯"
@@ -430,28 +442,28 @@ object tuner : gui.window {
 		C.line Cx, Cy, Cx + sin(Ang) * (R - 6.0), Cy - cos(Ang) * (R - 6.0)
 		C.fill_circle Cx, Cy, 9.0
 		// the note: big, its octave small beside it; its pitch and cents
-		double Ny = Cy + 24.0
+		double Ny = Cy + 20.0 * S
 		str Name = On || Hz > 0.0 ? Note.Name.copy : "–"
-		C.set_font "Sans Bold 72"
+		C.set_font font("Sans Bold", 72)
 		C.set_color Good ? GOOD.copy : (On ? TEXT.copy : FAINT.copy)
 		double Nw = C.text_width Name
 		C.write Cx - Nw / 2.0, Ny, Name
 		if On || Hz > 0.0 {
-			C.set_font "Sans Bold 22"
-			C.write Cx + Nw / 2.0 + 4.0, Ny + 52.0, Note.Octave.text
+			C.set_font font("Sans Bold", 22)
+			C.write Cx + Nw / 2.0 + 4.0, Ny + 52.0 * S, Note.Octave.text
 		}
-		C.set_font "Sans 15"
+		C.set_font font("Sans", 15)
 		C.set_color SUBTEXT
 		str Said = !On ? (Listening ? "Play a note" : "The microphone's off") : hz_said(Hz) + "   " + cents_said(Needle) + " cents"
-		look.write_centered C, Cx, Ny + 100.0, Said
-		C.set_font "Sans Bold 15"
+		look.write_centered C, Cx, Ny + 100.0 * S, Said
+		C.set_font font("Sans Bold", 15)
 		str Which = !On ? "" : (Good ? "In tune" : (Aim < 0.0 ? "Tune up" : "Tune down"))
 		C.set_color Good ? GOOD.copy : WARM.copy
-		look.write_centered C, Cx, Ny + 126.0, Which
+		look.write_centered C, Cx, Ny + 128.0 * S, Which
 		// the strings, as they're strung: the one tuning lit, those in tune ticked
 		list int Strings = T[Tuning].Strings.copy
 		if Strings.length > 0 {
-			double Rr = 26.0
+			double Rr = 26.0 * S
 			double Gap = 12.0
 			double All = (double)Strings.length * (Rr * 2.0 + Gap) - Gap
 			if All > W - 32.0 {
@@ -460,9 +472,9 @@ object tuner : gui.window {
 			}
 			double Sx = Cx - All / 2.0 + Rr
 			double Sy = Y + H - 40.0 - Rr
-			C.set_font "Sans 12"
+			C.set_font font("Sans", 12)
 			C.set_color SUBTEXT
-			look.write_centered C, Cx, Sy - Rr - 26.0, Locked >= 0 ? "Tuning " + key_name(Strings[Locked]) + ": tap it again for any string" : "Any string: tap one to tune only it"
+			look.write_centered C, Cx, Sy - Rr - 26.0 * S, Locked >= 0 ? "Tuning " + key_name(Strings[Locked]) + ": tap it again for any string" : "Any string: tap one to tune only it"
 			for I in Strings.length {
 				double Px = Sx + (double)I * (Rr * 2.0 + Gap)
 				bool Lit = (int)I == String && On
@@ -487,17 +499,17 @@ object tuner : gui.window {
 		double Cx = X + W / 2.0
 		double Top = Y + 24.0
 		// the tempo: big; its name; − and + either side (drag it, or the wheel)
-		C.set_font "Sans Bold 88"
+		C.set_font font("Sans Bold", 88)
 		C.set_color TEXT
 		look.write_centered C, Cx, Top, Bpm.text
-		zone_add Cx - 90.0, Top, 180.0, 110.0, "tempo", 0
-		C.set_font "Sans 14"
+		zone_add Cx - 90.0 * S, Top, 180.0 * S, 110.0 * S, "tempo", 0
+		C.set_font font("Sans", 14)
 		C.set_color SUBTEXT
-		look.write_centered C, Cx, Top + 112.0, "beats a minute · " + tempo_name(Bpm)
-		round_button X + 52.0, Top + 56.0, 28.0, "−", "slower", false
-		round_button X + W - 52.0, Top + 56.0, 28.0, "+", "faster", false
+		look.write_centered C, Cx, Top + 112.0 * S, "beats a minute · " + tempo_name(Bpm)
+		round_button X + 16.0 + 30.0 * S, Top + 56.0 * S, 30.0 * S, "−", "slower", false
+		round_button X + W - 16.0 - 30.0 * S, Top + 56.0 * S, 30.0 * S, "+", "faster", false
 		// a track along: where the tempo is between 20 and 300 (click it)
-		double Ty = Top + 150.0
+		double Ty = Top + 150.0 * S
 		double Tx = X + 32.0
 		double Tw = W - 64.0
 		C.set_color TRACK
@@ -508,8 +520,8 @@ object tuner : gui.window {
 		C.fill_circle At, Ty + 3.0, 10.0
 		zone_add Tx - 10.0, Ty - 14.0, Tw + 20.0, 34.0, "track", 0
 		// the beats: a dot each, the one playing lit, the first marked
-		double By = Ty + 56.0
-		double Dot = 20.0
+		double By = Ty + 40.0 + 16.0 * S
+		double Dot = 20.0 * S
 		double Gap = 10.0
 		double Row = (double)Beats * (Dot * 2.0 + Gap) - Gap
 		if Row > W - 32.0 {
@@ -531,47 +543,57 @@ object tuner : gui.window {
 		zone_add Cx - Row / 2.0, By, Row, Dot * 2.0, "accent", 0
 		// beats to a bar; how each is split; the sound
 		double Ry = By + Dot * 2.0 + 28.0
-		C.set_font "Sans 13"
+		double Rb = 17.0 * S
+		double Line = 34.0 * S
+		C.set_font font("Sans", 13)
 		C.set_color SUBTEXT
-		C.write X + 20.0, Ry + 9.0, "Beats"
-		round_button X + W - 150.0, Ry + 17.0, 17.0, "−", "fewer beats", false
-		C.set_font "Sans Bold 16"
+		C.write X + 20.0, Ry + (Line - 16.0 * S) / 2.0, "Beats"
+		round_button X + W - 20.0 - 100.0 * S - Rb, Ry + Rb, Rb, "−", "fewer beats", false
+		C.set_font font("Sans Bold", 16)
 		C.set_color TEXT
-		look.write_centered C, X + W - 100.0, Ry + 7.0, Beats.text
-		round_button X + W - 50.0, Ry + 17.0, 17.0, "+", "more beats", false
-		Ry += 50.0
-		C.set_font "Sans 13"
+		look.write_centered C, X + W - 20.0 - 50.0 * S, Ry + (Line - 20.0 * S) / 2.0, Beats.text
+		round_button X + W - 20.0 - Rb, Ry + Rb, Rb, "+", "more beats", false
+		Ry += Line + 16.0
+		C.set_font font("Sans", 13)
 		C.set_color SUBTEXT
-		C.write X + 20.0, Ry + 9.0, "Split"
+		C.write X + 20.0, Ry + (Line - 16.0 * S) / 2.0, "Split"
 		list str Splits = {"♩", "♫", "3", "♬"}
-		double Sx = X + W - 20.0 - 4.0 * 52.0
+		double Step = 52.0 * S
+		double Sx = X + W - 20.0 - 4.0 * Step
 		for I in Splits.length {
-			chip Sx + (double)I * 52.0, Ry, Splits[I], "split", (int)I + 1, Split == (int)I + 1
+			chip Sx + (double)I * Step, Ry, Splits[I], "split", (int)I + 1, Split == (int)I + 1
 		}
-		Ry += 50.0
-		C.set_font "Sans 13"
+		Ry += Line + 16.0
+		C.set_font font("Sans", 13)
 		C.set_color SUBTEXT
-		C.write X + 20.0, Ry + 9.0, "Sound"
+		C.write X + 20.0, Ry + (Line - 16.0 * S) / 2.0, "Sound"
 		str Names = Click == "wood" ? "Wood block" : (Click == "beep" ? "Beep" : "Click")
-		C.set_font "Sans 13"
-		double Nw = C.text_width(Names + "  ▾") + 28.0
+		C.set_font font("Sans", 13)
+		double Nw = C.text_width(Names + "  ▾") + 28.0 * S
 		chip X + W - 20.0 - Nw, Ry, Names + "  ▾", "choose sound", 0, false
 		// tap the tempo; start and stop
-		double Py = Y + H - 80.0
+		double Py = Y + H - 24.0 - 56.0 * S
 		double Bw = (W - 52.0) / 2.0
 		str TapSaid = Taps.length >= 2 && gui.now_ms - Taps[Taps.length - 1] < 2000 ? "Tap (" + Taps.length.text + ")" : "Tap"
 		big_button X + 20.0, Py, Bw, TapSaid, FIELD, TEXT, "tap"
-		big_button X + 32.0 + Bw, Py, Bw, Playing ? "Stop" : "Start", Playing ? WARM.copy : ACCENT.copy, ON_ACCENT, "play"
+		// (Stop: a strong red, white on it, to read at a glance)
+		big_button X + 32.0 + Bw, Py, Bw, Playing ? "Stop" : "Start", Playing ? STOP_RED : ACCENT.copy, Playing ? "#ffffff" : ON_ACCENT.copy, "play"
 	}
 
-	// a button big enough for a thumb: 56 high
+	// a button big enough for a thumb: 56 high (and more, as it's bigger)
 	void big_button double X, double Y, double W, const str &Words, const str &Fill, const str &Ink, const str &What {
+		double Bh = 56.0 * S
 		C.set_color Fill
-		C.fill_round_rectangle X, Y, W, 56.0, look.control_radius * 1.5
-		C.set_font "Sans Bold 17"
+		C.fill_round_rectangle X, Y, W, Bh, look.control_radius * 1.5
+		C.set_font font("Sans Bold", 18)
 		C.set_color Ink
-		look.write_centered C, X + W / 2.0, Y + 17.0, Words
-		zone_add X, Y, W, 56.0, What, 0
+		look.write_centered C, X + W / 2.0, Y + (Bh - 22.0 * S) / 2.0, Words
+		zone_add X, Y, W, Bh, What, 0
+	}
+
+	// a font of a size, made bigger as everything is
+	str font const str &Face, int Points {
+		return Face + " " + ((int)((double)Points * S + 0.5)).text
 	}
 
 	// a list over the page: the tunings, or the sounds
@@ -594,17 +616,17 @@ object tuner : gui.window {
 		list str Items = list_items
 		C.clip X + 14.0, Y + 14.0, W - 28.0, H - 28.0
 		double Ly = Y + 20.0 - ListScroll
-		C.set_font "Sans 15"
+		C.set_font font("Sans", 15)
 		for I in Items.length {
 			bool On = Choosing == "tuning" ? (int)I == Tuning : (I == 0 && Click == "click") || (I == 1 && Click == "wood") || (I == 2 && Click == "beep")
 			if On {
 				C.set_color FIELD
-				C.fill_round_rectangle X + 20.0, Ly, W - 40.0, 44.0, look.control_radius
+				C.fill_round_rectangle X + 20.0, Ly, W - 40.0, 44.0 * S, look.control_radius
 			}
 			C.set_color On ? ACCENT.copy : TEXT.copy
-			C.write X + 36.0, Ly + 12.0, Items[I]
-			zone_add X + 20.0, Ly, W - 40.0, 44.0, "pick", (int)I
-			Ly += 46.0
+			C.write X + 36.0, Ly + 12.0 * S, Items[I]
+			zone_add X + 20.0, Ly, W - 40.0, 44.0 * S, "pick", (int)I
+			Ly += 46.0 * S
 		}
 		C.unclip
 	}

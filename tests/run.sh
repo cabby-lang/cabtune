@@ -49,7 +49,7 @@ has "in tune A2" "the A string: in tune"
 ok "the A string: in tune"
 
 # the tuning's list (its chip, at the top left), the bass (its eighth)
-CABBY_GUI_SCRIPT="wait 100; press 1 50 92; wait 50; $(shot tunings) press 1 100 420; wait 50; $(shot bass) close" timeout 60 "$EXE" >"$WORK/out" 2>&1 || fail "it ran (exit $?)"
+CABBY_GUI_SCRIPT="wait 100; press 1 50 92; wait 50; $(shot tunings) press 1 100 500; wait 50; $(shot bass) close" timeout 60 "$EXE" >"$WORK/out" 2>&1 || fail "it ran (exit $?)"
 has "tuning Bass" "the bass chosen from the list"
 grep -q "^tuning 7" "$XDG_CONFIG_HOME/cabtune/settings" 2>/dev/null || grep -rq "tuning" "$XDG_CONFIG_HOME" || fail "the tuning kept"
 ok "a tuning chosen from the list, and kept"
