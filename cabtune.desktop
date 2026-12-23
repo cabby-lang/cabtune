@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=CabTune
+GenericName=Tuner and metronome
+Comment=A tuner for guitar, bass, ukulele and strings, and a metronome
+Exec=cabtune
+Icon=cabtune
+Terminal=false
+Categories=AudioVideo;Audio;Music;Education;
+StartupWMClass=cabtune

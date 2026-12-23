@@ -1,0 +1,207 @@
+// notes.cby -- what CabTune knows of notes: a pitch as the nearest note
+// and how far off it is (cents), the tunings it offers, and the
+// metronome's bar of clicks, made as a sound file.
+
+use math
+use bytes
+use files
+
+const double PI = 3.14159265358979
+const int RATE = 48000         // the metronome's clicks: frames a second
+
+// ---- notes
+
+// a note as it's heard: its name ("A", "C#"), octave (A4: 440 Hz), how far
+// off it is in cents (a hundredth of a semitone: -50 to 50), and its key
+// (MIDI's: A4 is 69)
+struct heard {
+	str Name
+	int Octave
+	double Cents
+	int Key
+}
+
+list str note_names {
+	list str Names = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"}
+	return Names
+}
+
+// a key's name and octave: 69 is "A4"
+str key_name int Key {
+	list str Names = note_names
+	int K = Key < 0 ? 0 : Key
+	return Names[K % 12] + (K / 12 - 1).text
+}
+
+// a key's pitch, A4 being A (440 Hz, or what it's set to)
+double key_hz int Key, double A {
+	return A * pow(2.0, (double)(Key - 69) / 12.0)
+}
+
+// cents from Hz to Hz: 0 the same, 100 a semitone higher
+double cents_between double From, double To {
+	return 1200.0 * log2(To / From)
+}
+
+// the note nearest a pitch, and how far off it is
+heard nearest double Hz, double A {
+	double Exact = 69.0 + 12.0 * log2(Hz / A)
+	int Key = (int)floor(Exact + 0.5)
+	list str Names = note_names
+	int K = Key < 0 ? 0 : Key
+	return heard{.Name = Names[K % 12].copy, .Octave = K / 12 - 1, .Cents = (Exact - (double)Key) * 100.0, .Key = Key}
+}
+
+// a pitch as it's said: "110.0 Hz"
+str hz_said double Hz {
+	long Tenths = (long)(Hz * 10.0 + 0.5)
+	return (Tenths / 10).text + "." + (Tenths % 10).text + " Hz"
+}
+
+// cents as they're said: "+3", "-12", "0"
+str cents_said double Cents {
+	int C = (int)floor(Cents + 0.5)
+	return C > 0 ? "+" + C.text : C.text
+}
+
+// ---- tunings: a name, and its strings as they are strung (as keys)
+
+struct tuning {
+	str Name
+	list int Strings
+}
+
+list tuning tunings {
+	list tuning All
+	All.add tuning{.Name = "Chromatic"}
+	All.add tuning{.Name = "Guitar", .Strings = {40, 45, 50, 55, 59, 64}}
+	All.add tuning{.Name = "Guitar: Drop D", .Strings = {38, 45, 50, 55, 59, 64}}
+	All.add tuning{.Name = "Guitar: DADGAD", .Strings = {38, 45, 50, 55, 57, 62}}
+	All.add tuning{.Name = "Guitar: Open G", .Strings = {38, 43, 50, 55, 59, 62}}
+	All.add tuning{.Name = "Guitar: Open D", .Strings = {38, 45, 50, 54, 57, 62}}
+	All.add tuning{.Name = "Guitar: half a step down", .Strings = {39, 44, 49, 54, 58, 63}}
+	All.add tuning{.Name = "Bass", .Strings = {28, 33, 38, 43}}
+	All.add tuning{.Name = "Bass: five strings", .Strings = {23, 28, 33, 38, 43}}
+	All.add tuning{.Name = "Ukulele", .Strings = {67, 60, 64, 69}}
+	All.add tuning{.Name = "Mandolin", .Strings = {55, 62, 69, 76}}
+	All.add tuning{.Name = "Violin", .Strings = {55, 62, 69, 76}}
+	All.add tuning{.Name = "Viola", .Strings = {48, 55, 62, 69}}
+	All.add tuning{.Name = "Cello", .Strings = {36, 43, 50, 57}}
+	All.add tuning{.Name = "Banjo", .Strings = {67, 50, 55, 59, 62}}
+	return All
+}
+
+// the string of a tuning nearest a pitch (by cents), its place
+int nearest_string const list int &Strings, double Hz, double A {
+	int Best = -1
+	double BestOff = 0.0
+	for I in Strings.length {
+		double Off = fabs cents_between(key_hz(Strings[I], A), Hz)
+		if Best < 0 || Off < BestOff {
+			Best = (int)I
+			BestOff = Off
+		}
+	}
+	return Best
+}
+
+// ---- the metronome: tempo's names
+
+str tempo_name int Bpm {
+	if Bpm < 45 {
+		return "Grave"
+	} else if Bpm < 60 {
+		return "Largo"
+	} else if Bpm < 72 {
+		return "Adagio"
+	} else if Bpm < 96 {
+		return "Andante"
+	} else if Bpm < 112 {
+		return "Moderato"
+	} else if Bpm < 140 {
+		return "Allegro"
+	} else if Bpm < 168 {
+		return "Vivace"
+	} else if Bpm < 200 {
+		return "Presto"
+	}
+	return "Prestissimo"
+}
+
+// ---- the metronome's bar: its clicks, as a WAV file, played round and
+// round (the sound library loops it exactly: no timer's wobble). Beats
+// beats at Bpm, each split in Split (1: crotchets; 2: quavers; 3:
+// triplets; 4: semiquavers); the first beat higher (Accent), the splits
+// quieter. Sound: "click", "wood" or "beep".
+
+// one click into Pcm (16-bit, at RATE), at frame At
+void add_click list int &Pcm, long At, double Hz, double Loud, const str &Sound {
+	long Long = (long)RATE * (Sound == "beep" ? 60 : 25) / 1000
+	for I in Long {
+		long F = At + I
+		if F >= Pcm.length {
+			break
+		}
+		double T = (double)I / (double)RATE
+		double Fall = Sound == "beep" ? (I < Long - 240 ? 1.0 : (double)(Long - I) / 240.0) : exp(-T * (Sound == "wood" ? 260.0 : 160.0))
+		double V = sin 2.0 * PI * Hz * T
+		if Sound == "wood" {
+			// (a hollow knock: its overtone, and a tap at its start)
+			V = 0.6 * V + 0.4 * sin(2.0 * PI * Hz * 2.76 * T)
+			if I < 48 {
+				V += 0.5 * (1.0 - (double)I / 48.0)
+			}
+		}
+		long S = (long)Pcm[F] + (long)(V * Fall * Loud * 30000.0)
+		Pcm[F] = (int)(S > 32767 ? 32767 : (S < -32768 ? -32768 : S))
+	}
+}
+
+// the bar's frames, how long a beat is
+long beat_frames int Bpm {
+	return (long)((double)RATE * 60.0 / (double)Bpm + 0.5)
+}
+
+// the bar made, and saved as a WAV file at Path: true if it was
+bool make_bar const str &Path, int Bpm, int Beats, int Split, bool Accent, const str &Sound {
+	long Beat = beat_frames Bpm
+	long Frames = Beat * (long)Beats
+	list int Pcm
+	for I in Frames {
+		Pcm.add 0
+	}
+	double High = Sound == "beep" ? 1760.0 : (Sound == "wood" ? 1250.0 : 2000.0)
+	double Low = Sound == "beep" ? 880.0 : (Sound == "wood" ? 900.0 : 1400.0)
+	for B in Beats {
+		long At = Beat * (long)B
+		bool First = B == 0 && Accent && Beats > 1
+		add_click Pcm, At, First ? High : Low, First ? 1.0 : 0.75, Sound
+		for S in 1 to Split - 1 {
+			add_click Pcm, At + Beat * (long)S / (long)Split, Low * 0.8, 0.4, Sound
+		}
+	}
+	bytes Out
+	add_text Out, "RIFF"
+	Out.add_int 36 + Frames * 2
+	add_text Out, "WAVEfmt "
+	Out.add_int 16
+	Out.add_short 1          // PCM
+	Out.add_short 1          // one channel
+	Out.add_int RATE
+	Out.add_int RATE * 2
+	Out.add_short 2
+	Out.add_short 16
+	add_text Out, "data"
+	Out.add_int Frames * 2
+	for V in Pcm {
+		Out.add_short V
+	}
+	files.write_bytes Path, Out
+	return files.exists Path
+}
+
+void add_text bytes &Out, const str &Text {
+	for I in Text.length {
+		Out.add (int)Text[I]
+	}
+}
