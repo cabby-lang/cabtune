@@ -30,7 +30,7 @@ use files
 use shell
 use math
 use time
-use local look
+use look
 use local notes
 
 const int TABS_H = 52          // the tabs' card
