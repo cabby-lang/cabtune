@@ -1,0 +1,23 @@
+// parts.cby -- CabTune's parts, without its window: notes and cents,
+// tunings, and the metronome's bar. Each line it prints is checked by
+// tests/run.sh.
+use local ../src/notes
+use files
+use math
+
+int main {
+	heard H = nearest 110.0, 440.0
+	println "110 Hz:", H.Name + H.Octave.text, cents_said(H.Cents)
+	heard F = nearest 82.41 * pow(2.0, -20.0 / 1200.0), 440.0
+	println "a flat E:", F.Name + F.Octave.text, cents_said(F.Cents)
+	heard B = nearest 446.0, 442.0
+	println "A at 442:", B.Name + B.Octave.text, cents_said(B.Cents)
+	println "keys:", key_name(40), key_name(64), key_name(61), hz_said(key_hz(40, 440.0))
+	list tuning T = tunings
+	println "tunings:", T.length, T[1].Name, T[1].Strings.length
+	println "nearest string:", nearest_string(T[1].Strings, 150.0, 440.0)
+	println "tempo:", tempo_name(120), tempo_name(50)
+	str Path = "/tmp/cabtune-bar-test.wav"
+	println "bar:", make_bar(Path, 120, 4, 2, true, "click"), files.size(Path)
+	return 0
+}

@@ -1,0 +1,44 @@
+# CabTune: a tuner and a metronome, in Cabby.
+#
+#   make            cabtune, compiled
+#   make check      type- and ownership-check it, and its style
+#   make test       its tests (tests/run.sh): its parts, and its window run
+#                   by a script with no screen, hearing a file
+#   make install    into $(PREFIX)/bin, with a .desktop file
+#   make uninstall  takes them out again
+#   make apk        cabtune.apk, an Android app (Cabby's android/README.md
+#                   says what that needs)
+#
+# Needs Cabby with a recording's pitch (#178), and its gui and sound
+# libraries.
+
+CABBY   ?= cabby
+PREFIX  ?= /usr/local
+SOURCES := $(wildcard src/*.cby)
+
+all: cabtune
+
+cabtune: $(SOURCES)
+	$(CABBY) -c src/cabtune.cby -o $@
+
+apk: $(SOURCES)
+	$(CABBY) -c src/cabtune.cby --android --app-name CabTune --app-id org.cabby.cabtune -o cabtune.apk
+
+check:
+	$(CABBY) --check src/cabtune.cby
+	$(CABBY) --style src/cabtune.cby src/notes.cby
+
+test: cabtune
+	tests/run.sh ./cabtune
+
+install: cabtune
+	install -d $(DESTDIR)$(PREFIX)/bin $(DESTDIR)$(PREFIX)/share/applications $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps
+	install -m 755 cabtune $(DESTDIR)$(PREFIX)/bin/cabtune
+	install -m 644 cabtune.desktop $(DESTDIR)$(PREFIX)/share/applications/cabtune.desktop
+	install -m 644 data/cabtune.svg $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps/cabtune.svg
+
+uninstall:
+	rm -f $(DESTDIR)$(PREFIX)/bin/cabtune $(DESTDIR)$(PREFIX)/share/applications/cabtune.desktop \
+		$(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps/cabtune.svg
+
+.PHONY: all apk check test install uninstall
