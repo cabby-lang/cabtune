@@ -47,11 +47,12 @@ install: cabtune
 	install -m 644 data/cabtune.svg $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps/cabtune.svg
 ifeq ($(shell uname -s),Darwin)
 	@# (on a Mac: CabTune.app in Applications, opened from Launchpad and the Dock)
-	$(MAKE) CabTune.app
-	mkdir -p $(DESTDIR)$(APPLICATIONS)
-	rm -rf $(DESTDIR)$(APPLICATIONS)/CabTune.app
-	cp -R CabTune.app $(DESTDIR)$(APPLICATIONS)/CabTune.app
-	@echo "CabTune is in $(APPLICATIONS): open it from Launchpad or Spotlight (and keep it in the Dock)"
+	@# (with a Cabby that has cabby-mac-app, 1.114 or newer: else said, and left)
+	@if command -v $(CABBY_MAC_APP) > /dev/null 2>&1; then \
+		$(MAKE) CabTune.app && mkdir -p $(DESTDIR)$(APPLICATIONS) && rm -rf $(DESTDIR)$(APPLICATIONS)/CabTune.app && \
+		cp -R CabTune.app $(DESTDIR)$(APPLICATIONS)/CabTune.app && \
+		echo "CabTune is in $(APPLICATIONS): open it from Launchpad or Spotlight (and keep it in the Dock)"; \
+	else echo "No CabTune.app: this Cabby hasn't cabby-mac-app (it's in 1.114 and newer)"; fi
 endif
 
 uninstall:
