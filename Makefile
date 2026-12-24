@@ -31,13 +31,29 @@ check:
 test: cabtune
 	tests/run.sh ./cabtune
 
+# CabTune as a Mac app (CabTune.app: its icon in Launchpad, the Dock and
+# Spotlight), made by Cabby's cabby-mac-app; make install on a Mac puts it
+# in /Applications (APPLICATIONS=~/Applications: your own alone)
+APPLICATIONS ?= /Applications
+CabTune.app: cabtune data/cabtune.svg
+	cabby-mac-app CabTune ./cabtune data/cabtune.svg --microphone "To hear your guitar, to tune it."
+
 install: cabtune
 	install -d $(DESTDIR)$(PREFIX)/bin $(DESTDIR)$(PREFIX)/share/applications $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps
 	install -m 755 cabtune $(DESTDIR)$(PREFIX)/bin/cabtune
 	install -m 644 cabtune.desktop $(DESTDIR)$(PREFIX)/share/applications/cabtune.desktop
 	install -m 644 data/cabtune.svg $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps/cabtune.svg
+ifeq ($(shell uname -s),Darwin)
+	@# (on a Mac: CabTune.app in Applications, opened from Launchpad and the Dock)
+	$(MAKE) CabTune.app
+	mkdir -p $(DESTDIR)$(APPLICATIONS)
+	rm -rf $(DESTDIR)$(APPLICATIONS)/CabTune.app
+	cp -R CabTune.app $(DESTDIR)$(APPLICATIONS)/CabTune.app
+	@echo "CabTune is in $(APPLICATIONS): open it from Launchpad or Spotlight (and keep it in the Dock)"
+endif
 
 uninstall:
+	rm -rf $(DESTDIR)$(APPLICATIONS)/CabTune.app
 	rm -f $(DESTDIR)$(PREFIX)/bin/cabtune $(DESTDIR)$(PREFIX)/share/applications/cabtune.desktop \
 		$(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps/cabtune.svg
 
