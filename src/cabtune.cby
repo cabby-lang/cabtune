@@ -66,6 +66,7 @@ object tuner : gui.window {
 	double Needle                // where the needle is (cents)
 	double Aim                   // where it's going
 	long HeardAt                 // when a note was last heard clearly
+	str Shown                    // (what the tuner showed when it was last drawn: drawn again only when it changes)
 	heard Note
 	int String = -1              // the string it's tuning
 	list bool Tuned              // each string, heard in tune
@@ -213,6 +214,16 @@ object tuner : gui.window {
 		return Hz > 0.0 && gui.now_ms - HeardAt <= HOLD_MS
 	}
 
+	int tuned_count {
+		int N = 0
+		for T in Tuned {
+			if T {
+				N++
+			}
+		}
+		return N
+	}
+
 	bool in_tune {
 		return hearing && InTuneSince > 0 && gui.now_ms - InTuneSince >= 500
 	}
@@ -313,7 +324,13 @@ object tuner : gui.window {
 	void tick {
 		if Page == "tuner" {
 			hear
-			C.redraw
+			// (drawn again only as what it shows changes: the needle, the
+			// note, in tune or not; nothing while it's quiet and still)
+			str Shows = ((int)(Needle * 10.0)).text + " " + (hearing ? Note.Name + Note.Octave.text + " " + ((int)Hz).text : "-") + " " + (in_tune ? "in" : "out") + " " + String.text + " " + tuned_count.text
+			if Shows != Shown {
+				Shown = Shows
+				C.redraw
+			}
 		} else if Playing {
 			int B = beat_playing
 			if B != BeatNow {
