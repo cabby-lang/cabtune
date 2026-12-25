@@ -64,4 +64,12 @@ bar=$(ls "$XDG_DATA_HOME"/cabtune/bar-*.wav 2>/dev/null | head -1)
 [ -n "$bar" ] || bar=$(find "$HOME" -name 'bar-*.wav' | head -1)
 [ -n "$bar" ] || fail "its bar made, as a sound file"
 ok "the metronome: started, the tempo tapped in, stopped"
+
+# a finger drawn along the tempo's track (a phone's drag): the tempo follows
+# it, its knob under the finger (from 100 at x 145, 200 to the right: well
+# past 200, where a drag up or down would have moved it a few)
+CABTUNE_PAGE=metronome CABBY_GUI_SCRIPT="wait 100; key space; wait 100; swipe 145 266 200 0; wait 300; key space; close" timeout 60 "$EXE" >"$WORK/out" 2>&1 || fail "it ran (exit $?)"
+last=$(grep -o 'playing [0-9]*' "$WORK/out" | tail -1 | cut -d' ' -f2)
+[ "${last:-0}" -gt 200 ] || fail "a finger drawn along the track: past 200 (it was ${last:-none})"
+ok "a finger drawn along the tempo's track"
 echo "all passed"
