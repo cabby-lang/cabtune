@@ -827,6 +827,9 @@ object tuner : gui.window {
 
 	// a finger: a list scrolled; on the metronome, drawn up or down, the
 	// tempo faster or slower (a beat a minute for every 8 points)
+	moment PanAt      // (when a finger last moved)
+	int OnTrack = -1  // (the track's zone, while a finger's drawn along it)
+
 	void panned {
 		if Choosing != "" {
 			ListScroll -= C.pan_dy
@@ -835,6 +838,23 @@ object tuner : gui.window {
 			return
 		}
 		if Page == "metronome" {
+			// (a finger drawn along the tempo's track: the tempo follows it,
+			// as the mouse's drag does; a new drag if the last moved a
+			// while ago, found by where it began)
+			bool Fresh = time.since(PanAt).milliseconds > 150.0
+			PanAt = time.now
+			if Fresh {
+				OnTrack = -1
+				int Z = zone_at((double)C.mouse_x - C.pan_dx, (double)C.mouse_y - C.pan_dy)
+				if Z >= 0 && Zones[Z].What == "track" {
+					OnTrack = Z
+				}
+			}
+			if OnTrack >= 0 && OnTrack < (int)Zones.length && Zones[OnTrack].What == "track" {
+				zone Track = Zones[OnTrack].copy
+				track_to (double)C.mouse_x, Track
+				return
+			}
 			DragY += -C.pan_dy
 			if DragY >= 8.0 || DragY <= -8.0 {
 				int By = (int)(DragY / 8.0)
