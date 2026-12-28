@@ -48,6 +48,16 @@ CABBY_SOUND_IN="$HERE/a-string.wav" CABBY_GUI_SCRIPT="$listen $(shot in-tune) cl
 has "in tune A2" "the A string: in tune"
 ok "the A string: in tune"
 
+# a room's hum, then the top E plucked (a little sharp as it's plucked),
+# fading into the hum: the hum's never taken for a note (it had pinned the
+# needle at the low E's flat end, and, as the string faded, the A string),
+# and the top E heard in tune
+long_listen="$listen $listen"
+CABBY_SOUND_IN="$HERE/hum-then-e.wav" CABBY_GUI_SCRIPT="$long_listen close" timeout 90 "$EXE" >"$WORK/out" 2>&1 || fail "it ran (exit $?)"
+grep -q "heard E2\|heard A2" "$WORK/out" && fail "the hum taken for a note: $(grep heard "$WORK/out" | head -3)"
+has "in tune E4" "the top E: in tune, once it's settled"
+ok "a room's hum not taken for a note; the string heard while it rings"
+
 # the tuning's list (its chip, at the top left), the bass (its eighth)
 CABBY_GUI_SCRIPT="wait 100; press 1 50 92; wait 50; $(shot tunings) press 1 100 500; wait 50; $(shot bass) close" timeout 60 "$EXE" >"$WORK/out" 2>&1 || fail "it ran (exit $?)"
 has "tuning Bass" "the bass chosen from the list"
