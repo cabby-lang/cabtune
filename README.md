@@ -43,7 +43,7 @@ make test           # its tests (tests/run.sh)
 sudo make install   # with a .desktop file (sudo make uninstall takes it out again)
 ```
 
-It needs Cabby with a recording's pitch (Cabby #178), built with its gui and sound libraries.
+It needs Cabby 1.124.0 or newer (a recording's pitch to a cent or so), built with its gui and sound libraries.
 
 ### On Android
 
