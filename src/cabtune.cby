@@ -66,6 +66,7 @@ object tuner : gui.window {
 	// ---- the tuner
 	sound.recording Mic
 	bool Listening
+	bool ListenSoon                 // (to begin listening at the first tick)
 	int Tuning                   // its place in tunings
 	double A = 440.0             // A4's pitch
 	int Locked = -1              // a string chosen to tune (-1: whichever's nearest)
@@ -139,9 +140,9 @@ object tuner : gui.window {
 		C.set_description "CabTune: a tuner and a metronome"
 		on_key typed
 		every time.milliseconds(50), tick
-		if Page == "tuner" {
-			listen
-		}
+		// (listened to once the window's up, on its first tick: not while
+		// it starts, its fonts found, which can take a moment)
+		ListenSoon = Page == "tuner"
 	}
 
 	// ---- the tuner
@@ -185,12 +186,17 @@ object tuner : gui.window {
 		// (and a pluck is what's louder than the room by much: its hum or a
 		// fan isn't one)
 		double Level = Mic.level
-		Floor = Level < Floor ? Level : Floor * 1.01
-		if Level > 0.01 && Level > WasLevel * 1.5 + 0.005 && Level > Floor * 3.0 {
-			PluckedAt = Now
-			Recent.clear
+		// (nothing heard yet, as a microphone first starts: not the room's
+		// quietest, which would stay 0 for good, 1% more of nothing being
+		// nothing, and its hum would then be a pluck)
+		if Level > 0.0 {
+			Floor = Level < Floor ? Level : Floor * 1.01
+			if Level > 0.01 && Level > WasLevel * 1.5 + 0.005 && Level > Floor * 3.0 {
+				PluckedAt = Now
+				Recent.clear
+			}
+			WasLevel = Level
 		}
-		WasLevel = Level
 		Loudest = Level > Loudest * 0.985 ? Level : Loudest * 0.985
 		bool Ringing = PluckedAt > 0 && Now - PluckedAt >= SETTLE_MS && Level >= Loudest * FADED && Level >= Floor * 2.5
 		if P > 20.0 && P < 5000.0 && Mic.clarity > 0.85 && Ringing {
@@ -365,6 +371,10 @@ object tuner : gui.window {
 	// ---- time
 
 	void tick {
+		if ListenSoon {
+			ListenSoon = false
+			listen
+		}
 		if Page == "tuner" {
 			hear
 			// (drawn again only as what it shows changes: the needle, the
