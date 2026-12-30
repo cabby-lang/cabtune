@@ -41,6 +41,7 @@ const int TABS_H = 52          // the tabs' card
 const str STOP_RED = "#d20f39"  // Stop's button: a strong red, white words on it
 const double STEADY = 0.25     // how far the needle goes to the note each time (the rest: where it was)
 const long SETTLE_MS = 150     // a string's first moment after it's plucked, sharp: not listened to
+const long SETTLING_MS = 330   // as listening begins: the room's level heard, before a pluck can be
 const double FADED = 0.15      // a string this much quieter than it was plucked: not listened to (the room's noise and hum heard over it)
 const int RECENT = 5           // the needle follows the middle of the last few heard (one heard wrong doesn't move it)
 const long HOLD_MS = 1500      // the last note kept on the needle once it's gone quiet
@@ -78,6 +79,7 @@ object tuner : gui.window {
 	double WasLevel              // how loud it was a moment ago
 	double Floor = 1.0           // how loud the room is, with nothing played (its quietest lately, rising slowly)
 	long PluckedAt               // when it was last plucked
+	long ListenedAt              // when listening began (the room's level settling, a moment)
 	list double Recent           // the last few notes heard, in Hz
 	str Shown                    // (what the tuner showed when it was last drawn: drawn again only when it changes)
 	heard Note
@@ -154,6 +156,7 @@ object tuner : gui.window {
 		Mic = sound.record
 		Mic.keep_only 2.0
 		Listening = true
+		ListenedAt = gui.now_ms
 	}
 
 	void stop_listening {
@@ -189,7 +192,14 @@ object tuner : gui.window {
 		// (nothing heard yet, as a microphone first starts: not the room's
 		// quietest, which would stay 0 for good, 1% more of nothing being
 		// nothing, and its hum would then be a pluck)
-		if Level > 0.0 {
+		// (and for its first moment, a third of a second: the room as it's
+		// heard, no pluck. A level asked for a few milliseconds in is of
+		// a few milliseconds' sound, not the room's, and lower: the hum, a
+		// moment later, was a pluck, and the room's quietest kept too low)
+		if Level > 0.0 && Now - ListenedAt < SETTLING_MS {
+			Floor = Level
+			WasLevel = Level
+		} else if Level > 0.0 {
 			Floor = Level < Floor ? Level : Floor * 1.01
 			if Level > 0.01 && Level > WasLevel * 1.5 + 0.005 && Level > Floor * 3.0 {
 				PluckedAt = Now
