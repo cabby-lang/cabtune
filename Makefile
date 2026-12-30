@@ -60,4 +60,8 @@ uninstall:
 	rm -f $(DESTDIR)$(PREFIX)/bin/cabtune $(DESTDIR)$(PREFIX)/share/applications/cabtune.desktop \
 		$(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps/cabtune.svg
 
-.PHONY: all apk check test install uninstall
+.PHONY: all apk check test install uninstall clean
+
+clean:
+	rm -f cabtune cabtune.apk
+	rm -rf shots CabTune.app
