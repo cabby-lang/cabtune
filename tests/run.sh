@@ -58,6 +58,14 @@ grep -q "heard E2\|heard A2" "$WORK/out" && fail "the hum taken for a note: $(gr
 has "in tune E4" "the top E: in tune, once it's settled"
 ok "a room's hum not taken for a note; the string heard while it rings"
 
+# the same, interpreted: its first moments slower, so the room's first heard
+# a few milliseconds into listening (that level, of a few milliseconds' sound,
+# lower than the room's, made the hum a pluck)
+CABBY_SOUND_IN="$HERE/hum-then-e.wav" CABBY_GUI_SCRIPT="$long_listen close" timeout 90 cabby "$HERE/../src/cabtune.cby" >"$WORK/out" 2>&1 || fail "it ran, interpreted (exit $?)"
+grep -q "heard E2\|heard A2" "$WORK/out" && fail "interpreted, the hum taken for a note: $(grep heard "$WORK/out" | head -3)"
+has "in tune E4" "interpreted, the top E: in tune"
+ok "the hum not taken for a note as listening begins, a few milliseconds in"
+
 # the tuning's list (its chip, at the top left), the bass (its eighth)
 CABBY_GUI_SCRIPT="wait 100; press 1 50 92; wait 50; $(shot tunings) press 1 100 500; wait 50; $(shot bass) close" timeout 60 "$EXE" >"$WORK/out" 2>&1 || fail "it ran (exit $?)"
 has "tuning Bass" "the bass chosen from the list"
