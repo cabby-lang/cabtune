@@ -102,6 +102,17 @@ object tuner : gui.window {
 	int BeatNow = -1             // the beat lit, as last drawn
 	double DragY = -1.0          // (the tempo, dragged up or down: where the drag was)
 
+	// a card's edge: lit on every card while the window has the keys (as
+	// Cabpatch's border would be, round the whole window), plain without
+	str card_edge const {
+		return has_focus ? ACCENT.copy : BORDER.copy
+	}
+
+	// (the keys come or go: its cards drawn again, lit or not)
+	void keys_moved {
+		C.redraw
+	}
+
 	void build {
 		set_title "CabTune"
 		set_size 460, 780
@@ -145,6 +156,7 @@ object tuner : gui.window {
 		// (listened to once the window's up, on its first tick: not while
 		// it starts, its fonts found, which can take a moment)
 		ListenSoon = Page == "tuner"
+		on_focus keys_moved
 	}
 
 	// ---- the tuner
@@ -414,6 +426,7 @@ object tuner : gui.window {
 	}
 
 	void draw {
+		str CardEdge = card_edge
 		Zones.clear
 		C.fill_with look.window_fill
 		double W = (double)C.width
@@ -424,7 +437,7 @@ object tuner : gui.window {
 		S = Fit < 1.0 ? 1.0 : (Fit > 1.4 ? 1.4 : Fit)
 		draw_tabs W
 		double Y = (double)TABS_H + G
-		look.card_at C, 0.0, Y, W, H - Y
+		look.card_edged C, 0.0, Y, W, H - Y, CardEdge
 		if Page == "tuner" {
 			draw_tuner 0.0, Y, W, H - Y
 		} else {
@@ -436,7 +449,8 @@ object tuner : gui.window {
 	}
 
 	void draw_tabs double W {
-		look.card_at C, 0.0, 0.0, W, (double)TABS_H
+		str CardEdge = card_edge
+		look.card_edged C, 0.0, 0.0, W, (double)TABS_H, CardEdge
 		double Half = (W - 16.0) / 2.0
 		tab_pill 8.0, Half, "Tuner", "tuner"
 		tab_pill 8.0 + Half, Half, "Metronome", "metronome"
